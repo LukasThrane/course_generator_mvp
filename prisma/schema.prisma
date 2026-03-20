@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Course {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String   @db.Uuid
+  created_by     String   @db.Uuid
+  subject_code   String
+  title          String?
+  description    String?
+  status         String   @default("draft")
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  slides Slide[]
+
+  @@map("courses")
+}
+
+model Slide {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  course_id        String   @db.Uuid
+  position         Int
+  title            String
+  script           String
+  audio_url        String?
+  duration_seconds Float?
+  cues             Json     @default("[]")
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  course    Course          @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  revisions SlideRevision[]
+
+  @@map("slides")
+}
+
+model SlideRevision {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slide_id   String   @db.Uuid
+  script     String
+  cues       Json     @default("[]")
+  revised_by String   @db.Uuid
+  created_at DateTime @default(now())
+
+  slide Slide @relation(fields: [slide_id], references: [id], onDelete: Cascade)
+
+  @@map("slide_revisions")
+}
