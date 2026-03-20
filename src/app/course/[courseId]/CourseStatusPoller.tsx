@@ -5,23 +5,39 @@ import { useRouter } from "next/navigation";
 
 interface Props {
   courseId: string;
+  targetStatus?: string;
+  redirectTo?: string;
 }
 
-export default function CourseStatusPoller({ courseId }: Props) {
+export default function CourseStatusPoller({ courseId, targetStatus, redirectTo }: Props) {
   const router = useRouter();
 
   useEffect(() => {
+    const finishedStatuses = targetStatus
+      ? [targetStatus, "error"]
+      : ["ready", "schedule_review", "error"];
+
     const interval = setInterval(async () => {
-      const res = await fetch(`/api/course-status?courseId=${courseId}`);
-      const data = await res.json();
-      if (data.status === "ready" || data.status === "error") {
-        clearInterval(interval);
-        router.refresh();
+      try {
+        const res = await fetch(`/api/course-status?courseId=${courseId}`);
+        const data = await res.json();
+        if (finishedStatuses.includes(data.status)) {
+          clearInterval(interval);
+          if (redirectTo) {
+            router.push(redirectTo);
+          } else if (data.status === "schedule_review") {
+            router.push(`/course/${courseId}/review`);
+          } else {
+            router.refresh();
+          }
+        }
+      } catch {
+        // ignore transient network errors
       }
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [courseId, router]);
+  }, [courseId, router, targetStatus, redirectTo]);
 
   return (
     <div className="flex flex-col items-center justify-center py-24 gap-6">
@@ -31,10 +47,10 @@ export default function CourseStatusPoller({ courseId }: Props) {
       </div>
       <div className="text-center">
         <p className="text-white text-xl font-semibold mb-2">
-          Generating your course…
+          {targetStatus === "schedule_review" ? "Generating schedule..." : "Generating your course..."}
         </p>
         <p className="text-gray-500 text-sm">
-          AI is writing scripts, generating voice and building slides. This takes ~60 seconds.
+          AI is producing content. This may take a minute or two.
         </p>
       </div>
     </div>
