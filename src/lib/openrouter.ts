@@ -99,10 +99,19 @@ async function createChatCompletionWithFallback(params: {
     }
 
     const payload = JSON.stringify({ model, messages, temperature });
-    const { stdout, stderr } = await execFileAsync("curl", [
+    let stdout = "";
+    let stderr = "";
+    try {
+      const result = await execFileAsync("curl", [
       "-sS",
+      "--connect-timeout",
+      "20",
       "--max-time",
-      "60",
+      "240",
+      "--retry",
+      "2",
+      "--retry-delay",
+      "2",
       "https://openrouter.ai/api/v1/chat/completions",
       "-H",
       `Authorization: Bearer ${apiKey}`,
@@ -114,7 +123,17 @@ async function createChatCompletionWithFallback(params: {
       "X-Title: TeachMe Course Generator",
       "-d",
       payload,
-    ]);
+      ]);
+      stdout = result.stdout;
+      stderr = result.stderr;
+    } catch (curlErr) {
+      const stderrText =
+        typeof curlErr === "object" && curlErr && "stderr" in curlErr
+          ? String((curlErr as { stderr?: string }).stderr ?? "")
+          : "";
+      const safeError = stderrText.trim() || "curl execution failed";
+      throw new Error(`OpenRouter curl fallback failed: ${safeError}`);
+    }
 
     if (stderr && stderr.trim()) {
       throw new Error(`OpenRouter curl fallback failed: ${stderr.trim()}`);
